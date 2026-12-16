@@ -20,6 +20,7 @@ import { isArrayEqual } from '../../utils/arrUtils.js';
 import { safeCreateUnicodeRegExp } from '../../utils/strings.js';
 import { FilePatternAssociation } from '../../utils/filePatternAssociation.js';
 import { floatSafeRemainder } from '../../utils/math.js';
+import { isValidUri, isValidUriReference } from '../../utils/uri.js';
 import { ErrorCode } from '../../jsonLanguageTypes.js';
 import * as l10n from '@vscode/l10n';
 import { URI } from 'vscode-uri';
@@ -877,18 +878,17 @@ export abstract class BaseValidator {
       switch (schema.format) {
         case 'uri':
         case 'uri-reference': {
+          const requireScheme = schema.format === 'uri';
           let errorMessage: string | undefined;
           if (!value) {
-            errorMessage = l10n.t('URI expected.');
-          } else {
-            try {
-              const uri = URI.parse(value);
-              if (!uri.scheme && schema.format === 'uri') {
-                errorMessage = l10n.t('URI with a scheme is expected.');
-              }
-            } catch (e: unknown) {
-              errorMessage = e instanceof Error ? e.message : String(e);
+            // An empty string is a valid URI reference, but not a URI.
+            if (requireScheme) {
+              errorMessage = l10n.t('URI expected.');
             }
+          } else if (!isValidUriReference(value)) {
+            errorMessage = l10n.t('String is not a URI: {0}', 'invalid syntax');
+          } else if (requireScheme && !isValidUri(value)) {
+            errorMessage = l10n.t('URI with a scheme is expected.');
           }
           if (errorMessage) {
             validationResult.problems.push({
